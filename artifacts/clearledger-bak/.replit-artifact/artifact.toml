@@ -1,0 +1,21 @@
+id = "clearledger"
+title = "ClearLedger"
+kind = "web"
+previewPath = "/"
+version = 1
+
+[[services]]
+name = "web"
+path = "/"
+
+[services.development]
+run = "PORT=${PORT} BASE_PATH=/ pnpm --filter @workspace/clearledger run dev"
+
+[services.production]
+serve = "static"
+publicDir = "artifacts/clearledger/dist/public"
+build = ["pnpm", "--filter", "@workspace/clearledger", "run", "build"]
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
