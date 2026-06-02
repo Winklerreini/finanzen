@@ -49,7 +49,7 @@ outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "PORT=23158 BASE_PATH=/ pnpm --filter @workspace/clearledger run dev"
+args = "PORT=23158 BASE_PATH=/ pnpm --filter @workspace/clearledger run serve"
 waitForPort = 23158
 
 [[workflows.workflow]]
