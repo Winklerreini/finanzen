@@ -1,0 +1,946 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: ClearLedger personal finance API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: ledger
+    description: Financial overview
+  - name: accounts
+    description: Cash and bank accounts
+  - name: transactions
+    description: Transaction history
+  - name: people
+    description: Named people for debts and claims
+  - name: debts
+    description: Money user owes (Schulden)
+  - name: claims
+    description: Money others owe user (Forderungen)
+  - name: notes
+    description: Free-form personal notes
+  - name: attachments
+    description: File attachments on transactions
+  - name: storage
+    description: Object storage upload and serving
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /ledger/summary:
+    get:
+      operationId: getLedgerSummary
+      tags: [ledger]
+      summary: Get full financial overview
+      responses:
+        "200":
+          description: Full financial state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerSummary"
+
+  /accounts:
+    get:
+      operationId: getAccounts
+      tags: [accounts]
+      summary: Get cash and bank balances
+      responses:
+        "200":
+          description: Account balances
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Accounts"
+    patch:
+      operationId: updateAccounts
+      tags: [accounts]
+      summary: Update cash or bank balance directly
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountsUpdate"
+      responses:
+        "200":
+          description: Updated accounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Accounts"
+
+  /accounts/transfer:
+    post:
+      operationId: transferBetweenAccounts
+      tags: [accounts]
+      summary: Transfer money between cash and bank
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferInput"
+      responses:
+        "200":
+          description: Updated accounts after transfer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Accounts"
+
+  /transactions:
+    get:
+      operationId: listTransactions
+      tags: [transactions]
+      summary: List all transactions
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+    post:
+      operationId: createTransaction
+      tags: [transactions]
+      summary: Record a transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionInput"
+      responses:
+        "201":
+          description: Created transaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+
+  /transactions/{id}:
+    get:
+      operationId: getTransaction
+      tags: [transactions]
+      summary: Get a transaction by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Transaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteTransaction
+      tags: [transactions]
+      summary: Delete a transaction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /people:
+    get:
+      operationId: listPeople
+      tags: [people]
+      summary: List all people
+      responses:
+        "200":
+          description: List of people
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Person"
+    post:
+      operationId: createPerson
+      tags: [people]
+      summary: Add a person
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonInput"
+      responses:
+        "201":
+          description: Created person
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+
+  /people/{id}:
+    get:
+      operationId: getPerson
+      tags: [people]
+      summary: Get a person by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Person
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "404":
+          description: Not found
+    delete:
+      operationId: deletePerson
+      tags: [people]
+      summary: Delete a person
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /debts:
+    get:
+      operationId: listDebts
+      tags: [debts]
+      summary: List debts (money user owes)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, settled, all]
+            default: active
+      responses:
+        "200":
+          description: List of debts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Debt"
+    post:
+      operationId: createDebt
+      tags: [debts]
+      summary: Add a debt
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DebtInput"
+      responses:
+        "201":
+          description: Created debt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Debt"
+
+  /debts/{id}:
+    get:
+      operationId: getDebt
+      tags: [debts]
+      summary: Get a debt by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Debt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Debt"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateDebt
+      tags: [debts]
+      summary: Update a debt (partial repayment or settle)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DebtUpdate"
+      responses:
+        "200":
+          description: Updated debt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Debt"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteDebt
+      tags: [debts]
+      summary: Delete a debt record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /claims:
+    get:
+      operationId: listClaims
+      tags: [claims]
+      summary: List claims (money others owe user)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, settled, all]
+            default: active
+      responses:
+        "200":
+          description: List of claims
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Claim"
+    post:
+      operationId: createClaim
+      tags: [claims]
+      summary: Add a claim
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimInput"
+      responses:
+        "201":
+          description: Created claim
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+
+  /claims/{id}:
+    get:
+      operationId: getClaim
+      tags: [claims]
+      summary: Get a claim by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Claim
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateClaim
+      tags: [claims]
+      summary: Update a claim (partial collection or settle)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimUpdate"
+      responses:
+        "200":
+          description: Updated claim
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteClaim
+      tags: [claims]
+      summary: Delete a claim record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /notes:
+    get:
+      operationId: listNotes
+      tags: [notes]
+      summary: List all notes
+      responses:
+        "200":
+          description: List of notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Note"
+    post:
+      operationId: createNote
+      tags: [notes]
+      summary: Create a note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteInput"
+      responses:
+        "201":
+          description: Created note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+
+  /notes/{id}:
+    get:
+      operationId: getNote
+      tags: [notes]
+      summary: Get a note by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateNote
+      tags: [notes]
+      summary: Update a note
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteUpdate"
+      responses:
+        "200":
+          description: Updated note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteNote
+      tags: [notes]
+      summary: Delete a note
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /transactions/{transactionId}/attachments:
+    get:
+      operationId: listAttachments
+      tags: [attachments]
+      summary: List attachments for a transaction
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of attachments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Attachment"
+    post:
+      operationId: createAttachment
+      tags: [attachments]
+      summary: Add an attachment to a transaction
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttachmentInput"
+      responses:
+        "201":
+          description: Created attachment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attachment"
+
+  /attachments/{id}:
+    delete:
+      operationId: deleteAttachment
+      tags: [attachments]
+      summary: Delete an attachment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [storage]
+      summary: Request a presigned URL for file upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlRequest"
+      responses:
+        "200":
+          description: Presigned upload URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResponse"
+
+  /storage/objects/{objectPath}:
+    get:
+      operationId: getStorageObject
+      tags: [storage]
+      summary: Serve an uploaded object
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Object content
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    Accounts:
+      type: object
+      required: [kasse, bank, vinted]
+      properties:
+        kasse:
+          type: number
+          description: Physical cash on hand
+        bank:
+          type: number
+          description: Bank account balance
+        vinted:
+          type: number
+          description: Vinted account balance
+
+    AccountsUpdate:
+      type: object
+      properties:
+        kasse:
+          type: number
+        bank:
+          type: number
+        vinted:
+          type: number
+
+    TransferInput:
+      type: object
+      required: [amount, direction]
+      properties:
+        amount:
+          type: number
+        direction:
+          type: string
+          enum: [kasse_to_bank, bank_to_kasse]
+        note:
+          type: ["string", "null"]
+
+    Transaction:
+      type: object
+      required: [id, type, amount, createdAt]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [kasse_in, kasse_out, bank_in, bank_out, transfer_kasse_to_bank, transfer_bank_to_kasse, debt_added, debt_paid, claim_added, claim_collected]
+        amount:
+          type: number
+        note:
+          type: ["string", "null"]
+        personName:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    TransactionInput:
+      type: object
+      required: [type, amount]
+      properties:
+        type:
+          type: string
+          enum: [kasse_in, kasse_out, bank_in, bank_out]
+        amount:
+          type: number
+        note:
+          type: ["string", "null"]
+
+    Person:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    PersonInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+
+    Debt:
+      type: object
+      required: [id, personId, personName, originalAmount, remainingAmount, status, createdAt]
+      properties:
+        id:
+          type: integer
+        personId:
+          type: integer
+        personName:
+          type: string
+        originalAmount:
+          type: number
+        remainingAmount:
+          type: number
+        reason:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [active, settled]
+        createdAt:
+          type: string
+          format: date-time
+        settledAt:
+          type: ["string", "null"]
+
+    DebtInput:
+      type: object
+      required: [personId, amount]
+      properties:
+        personId:
+          type: integer
+        amount:
+          type: number
+        reason:
+          type: ["string", "null"]
+
+    DebtUpdate:
+      type: object
+      properties:
+        paymentAmount:
+          type: ["number", "null"]
+        reason:
+          type: ["string", "null"]
+        status:
+          type: ["string", "null"]
+
+    Claim:
+      type: object
+      required: [id, personId, personName, originalAmount, remainingAmount, status, createdAt]
+      properties:
+        id:
+          type: integer
+        personId:
+          type: integer
+        personName:
+          type: string
+        originalAmount:
+          type: number
+        remainingAmount:
+          type: number
+        reason:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [active, settled]
+        createdAt:
+          type: string
+          format: date-time
+        settledAt:
+          type: ["string", "null"]
+
+    ClaimInput:
+      type: object
+      required: [personId, amount]
+      properties:
+        personId:
+          type: integer
+        amount:
+          type: number
+        reason:
+          type: ["string", "null"]
+
+    ClaimUpdate:
+      type: object
+      properties:
+        collectedAmount:
+          type: ["number", "null"]
+        reason:
+          type: ["string", "null"]
+        status:
+          type: ["string", "null"]
+
+    LedgerSummary:
+      type: object
+      required: [kasse, bank, vinted, totalDebts, totalClaims, netWorth, activeDebts, activeClaims, recentTransactions]
+      properties:
+        kasse:
+          type: number
+        bank:
+          type: number
+        vinted:
+          type: number
+        totalDebts:
+          type: number
+        totalClaims:
+          type: number
+        netWorth:
+          type: number
+        activeDebts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Debt"
+        activeClaims:
+          type: array
+          items:
+            $ref: "#/components/schemas/Claim"
+        recentTransactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+
+    Note:
+      type: object
+      required: [id, title, content, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    NoteInput:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+
+    NoteUpdate:
+      type: object
+      properties:
+        title:
+          type: ["string", "null"]
+        content:
+          type: ["string", "null"]
+
+    AttachmentInput:
+      type: object
+      required: [objectPath, fileName, contentType]
+      properties:
+        objectPath:
+          type: string
+        fileName:
+          type: string
+        contentType:
+          type: string
+
+    Attachment:
+      type: object
+      required: [id, transactionId, objectPath, fileName, contentType, createdAt]
+      properties:
+        id:
+          type: integer
+        transactionId:
+          type: integer
+        objectPath:
+          type: string
+        fileName:
+          type: string
+        contentType:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        size:
+          type: integer
+          minimum: 1
+        contentType:
+          type: string
+          minLength: 1
+
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+          format: uri
+        objectPath:
+          type: string
+
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
